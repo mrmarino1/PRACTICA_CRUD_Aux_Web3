@@ -4,7 +4,7 @@ import re
 
 import mysql.connector
 from dotenv import load_dotenv
-from flask import (Flask, abort, flash, jsonify, redirect, render_template,
+from flask import (Blueprint, Flask, abort, flash, jsonify, redirect, render_template,
                    render_template_string, request, url_for)
 
 import db
@@ -12,6 +12,7 @@ import db
 load_dotenv()
 
 app = Flask(__name__)
+app.json.ensure_ascii = False
 app.secret_key = os.getenv("SECRET_KEY", "clave-de-desarrollo")
 
 CORREO_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -296,22 +297,6 @@ def api_carrera_detalle(id):
     })
 
 
-@app.route("/api/estudiantes")
-def api_estudiantes():
-    """Búsqueda (q) + filtro por carrera (carrera) + paginación (pagina)."""
-    q = request.args.get("q", "").strip()
-    carrera_id = request.args.get("carrera", type=int)
-    pagina = request.args.get("pagina", 1, type=int)
-
-    filas, total, pagina, total_paginas = db.buscar_estudiantes(q, carrera_id, pagina)
-    return jsonify({
-        "ok": True,
-        "estudiantes": filas,
-        "total": total,
-        "pagina": pagina,
-        "total_paginas": total_paginas,
-    })
-
 
 @app.route("/api/resumen")
 def api_resumen():
@@ -329,6 +314,174 @@ def api_resumen():
         "carrera_top": top["nombre"] if top and top["total_estudiantes"] > 0 else None,
         "ultimos": db.obtener_ultimos_estudiantes(),
     })
+
+# =====================================================================
+#  PRÁCTICA 3: API REST DE ESTUDIANTES (JSON)
+# =====================================================================
+# Va en un Blueprint con prefijo /api. Así las funciones pueden llamarse
+# exactamente como pide la práctica (listar_estudiantes, crear_estudiante...)
+# sin chocar con las rutas HTML que tienen los mismos nombres.
+api = Blueprint("api", __name__, url_prefix="/api")
+
+
+def respuesta_error(mensaje, codigo, errores=None):
+    cuerpo = {"ok": False, "mensaje": mensaje}
+    if errores:
+        cuerpo["errores"] = errores
+    return jsonify(cuerpo), codigo
+
+
+@app.errorhandler(405)
+def metodo_no_permitido(e):
+    if request.path.startswith("/api/"):
+        return respuesta_error("Método no permitido en esta ruta.", 405)
+    return e
+
+
+def validar_estudiante_json(datos, excluir_id=None):
+    """Valida el JSON recibido. Devuelve (datos_limpios, errores, codigo_http).
+
+    400 = faltan campos, formato inválido o la carrera no existe.
+    409 = el correo ya está registrado.
+    """
+    if not isinstance(datos, dict):
+        return None, {"cuerpo": "Envía un JSON válido con los datos."}, 400
+
+    limpios, errores = {}, {}
+
+    for campo, maximo in (("nombre", 80), ("apellido", 80), ("correo", 120)):
+        valor = datos.get(campo)
+        if valor is None or (isinstance(valor, str) and not valor.strip()):
+            errores[campo] = "Este campo es obligatorio."
+        elif not isinstance(valor, str):
+            errores[campo] = "Debe ser texto."
+        elif len(valor.strip()) > maximo:
+            errores[campo] = f"No puede pasar de {maximo} caracteres."
+        else:
+            limpios[campo] = valor.strip()
+
+    if "correo" in limpios and not CORREO_RE.match(limpios["correo"]):
+        errores["correo"] = "El correo no tiene un formato válido."
+
+    carrera_id = datos.get("carrera_id")
+    if carrera_id is None or carrera_id == "":
+        errores["carrera_id"] = "Este campo es obligatorio."
+    elif isinstance(carrera_id, bool) or not str(carrera_id).isdigit():
+        errores["carrera_id"] = "Debe ser el número (id) de una carrera."
+    elif not db.carrera_existe(int(carrera_id)):
+        errores["carrera_id"] = "La carrera indicada no existe."
+    else:
+        limpios["carrera_id"] = int(carrera_id)
+
+    if errores:
+        return limpios, errores, 400
+
+    if db.correo_existe(limpios["correo"], excluir_id):
+        return limpios, {"correo": "Ya existe un estudiante con ese correo."}, 409
+
+    return limpios, {}, 200
+
+
+def error_de_integridad(e):
+    """Por si dos peticiones llegan a la vez y MySQL rechaza el dato."""
+    if e.errno == 1062:   # duplicado
+        return respuesta_error(
+            "El correo ya está registrado.", 409,
+            {"correo": "Ya existe un estudiante con ese correo."})
+    if e.errno == 1452:   # clave foránea
+        return respuesta_error(
+            "La carrera indicada no existe.", 400,
+            {"carrera_id": "La carrera indicada no existe."})
+    raise e
+
+
+# ---------------------------------------------------------------- LISTAR
+@api.route("/estudiantes", methods=["GET"])
+def listar_estudiantes():
+    """Público. Parámetros opcionales: q, carrera, pagina, por_pagina."""
+    q = request.args.get("q", "").strip()
+    carrera_id = request.args.get("carrera", type=int)
+    pagina = request.args.get("pagina", 1, type=int)
+    por_pagina = request.args.get("por_pagina", db.POR_PAGINA, type=int)
+    por_pagina = min(max(por_pagina, 1), 100)
+
+    filas, total, pagina, total_paginas = db.buscar_estudiantes(
+        q, carrera_id, pagina, por_pagina)
+    return jsonify({
+        "ok": True,
+        "estudiantes": filas,
+        "total": total,
+        "pagina": pagina,
+        "total_paginas": total_paginas,
+    }), 200
+
+
+# ---------------------------------------------------------------- DETALLE
+@api.route("/estudiantes/<int:id>", methods=["GET"])
+def detalle_estudiante(id):
+    estudiante = db.obtener_estudiante_detalle(id)
+    if estudiante is None:
+        return respuesta_error("El estudiante no existe.", 404)
+    return jsonify({"ok": True, "estudiante": estudiante}), 200
+
+
+# ----------------------------------------------------------------- CREAR
+@api.route("/estudiantes", methods=["POST"])
+def crear_estudiante():
+    datos, errores, codigo = validar_estudiante_json(request.get_json(silent=True))
+    if errores:
+        mensaje = "Datos inválidos." if codigo == 400 else "El correo ya está registrado."
+        return respuesta_error(mensaje, codigo, errores)
+
+    try:
+        nuevo_id = db.insertar_estudiante_id(
+            datos["nombre"], datos["apellido"], datos["correo"], datos["carrera_id"])
+    except mysql.connector.IntegrityError as e:
+        return error_de_integridad(e)
+
+    return jsonify({
+        "ok": True,
+        "mensaje": "Estudiante creado correctamente.",
+        "estudiante": db.obtener_estudiante_detalle(nuevo_id),
+    }), 201
+
+
+# ---------------------------------------------------------------- EDITAR
+@api.route("/estudiantes/<int:id>", methods=["PUT"])
+def editar_estudiante(id):
+    if db.obtener_estudiante(id) is None:
+        return respuesta_error("El estudiante no existe.", 404)
+
+    datos, errores, codigo = validar_estudiante_json(
+        request.get_json(silent=True), excluir_id=id)
+    if errores:
+        mensaje = "Datos inválidos." if codigo == 400 else "El correo ya está registrado."
+        return respuesta_error(mensaje, codigo, errores)
+
+    try:
+        db.actualizar_estudiante(
+            id, datos["nombre"], datos["apellido"], datos["correo"], datos["carrera_id"])
+    except mysql.connector.IntegrityError as e:
+        return error_de_integridad(e)
+
+    return jsonify({
+        "ok": True,
+        "mensaje": "Estudiante actualizado correctamente.",
+        "estudiante": db.obtener_estudiante_detalle(id),
+    }), 200
+
+
+# -------------------------------------------------------------- ELIMINAR
+@api.route("/estudiantes/<int:id>", methods=["DELETE"])
+def eliminar_estudiante(id):
+    if db.obtener_estudiante(id) is None:
+        return respuesta_error("El estudiante no existe.", 404)
+    db.borrar_estudiante(id)
+    return jsonify({"ok": True, "mensaje": "Estudiante eliminado correctamente."}), 200
+
+
+# Siempre al final del bloque: registra todas las rutas del Blueprint.
+app.register_blueprint(api)
 
 if __name__ == "__main__":
     app.run(debug=True)
