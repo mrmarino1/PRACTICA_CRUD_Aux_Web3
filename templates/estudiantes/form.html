@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block contenido %}
+<h1 class="h3 titulo-pagina mb-3">{{ titulo }}</h1>
+
+{% if not carreras %}
+  <div class="alert alert-info">
+    <i class="bi bi-info-circle-fill me-2"></i>Primero crea una carrera para poder asignarla a un estudiante.
+    <a class="alert-link" href="{{ url_for('crear_carrera') }}">Crear carrera</a>
+  </div>
+{% endif %}
+
+<div class="card"><div class="card-body p-4">
+  <form method="post" novalidate data-formulario>
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label fw-semibold" for="nombre">Nombre</label>
+        <input class="form-control {{ 'is-invalid' if errores.nombre }}" id="nombre" name="nombre"
+               maxlength="80" value="{{ valores.nombre or '' }}" required>
+        <div class="invalid-feedback">{{ errores.nombre }}</div>
+        <div class="form-text text-end" data-contador-para="nombre"></div>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label fw-semibold" for="apellido">Apellido</label>
+        <input class="form-control {{ 'is-invalid' if errores.apellido }}" id="apellido" name="apellido"
+               maxlength="80" value="{{ valores.apellido or '' }}" required>
+        <div class="invalid-feedback">{{ errores.apellido }}</div>
+        <div class="form-text text-end" data-contador-para="apellido"></div>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label fw-semibold" for="correo">Correo</label>
+        <input class="form-control {{ 'is-invalid' if errores.correo }}" id="correo" name="correo" type="text"
+               maxlength="120" value="{{ valores.correo or '' }}" required>
+        <div class="invalid-feedback">{{ errores.correo }}</div>
+        <div class="form-text text-end" data-contador-para="correo"></div>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label fw-semibold" for="carrera_id">Carrera</label>
+        <select class="form-select {{ 'is-invalid' if errores.carrera_id }}" id="carrera_id" name="carrera_id" required>
+          <option value="">Elige una carrera</option>
+          {% for c in carreras %}
+            <option value="{{ c.id }}" {{ 'selected' if valores.carrera_id|string == c.id|string }}>{{ c.nombre }}</option>
+          {% endfor %}
+        </select>
+        <div class="invalid-feedback">{{ errores.carrera_id }}</div>
+      </div>
+    </div>
+    <div class="mt-4">
+      <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Guardar</button>
+      <a class="btn btn-outline-secondary" href="{{ url_for('listar_estudiantes') }}">Cancelar</a>
+    </div>
+  </form>
+</div></div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/form.js') }}"></script>
+{% endblock %}
