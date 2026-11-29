@@ -9,10 +9,23 @@ from flask import (Blueprint, Flask, abort, flash, jsonify, redirect, render_tem
 
 import db
 
+from datetime import timedelta
+
+from flask_jwt_extended import JWTManager, create_access_token
+from werkzeug.security import check_password_hash
+
 load_dotenv()
 
 app = Flask(__name__)
 app.json.ensure_ascii = False
+# --------------------------------------------------------------- JWT
+jwt_secret = os.getenv("JWT_SECRET")
+if not jwt_secret:
+    raise RuntimeError("Falta JWT_SECRET en el archivo .env")
+
+app.config["JWT_SECRET_KEY"] = jwt_secret
+app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(minutes=30)   # expira en 30 min
+jwt = JWTManager(app)
 app.secret_key = os.getenv("SECRET_KEY", "clave-de-desarrollo")
 
 CORREO_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -479,7 +492,36 @@ def eliminar_estudiante(id):
     db.borrar_estudiante(id)
     return jsonify({"ok": True, "mensaje": "Estudiante eliminado correctamente."}), 200
 
+# ----------------------------------------------------------------- LOGIN
+@api.route("/login", methods=["POST"])
+def login():
+    """Público. Devuelve un JWT de 30 minutos con el rol dentro."""
+    datos = request.get_json(silent=True)
+    if not isinstance(datos, dict):
+        return respuesta_error("Envía un JSON con username y password.", 400)
 
+    username = datos.get("username")
+    password = datos.get("password")
+    if not isinstance(username, str) or not username.strip() \
+            or not isinstance(password, str) or not password:
+        return respuesta_error("username y password son obligatorios.", 400)
+
+    usuario = db.obtener_usuario(username.strip())
+
+    # Mismo mensaje si el usuario no existe o la contraseña falla:
+    # así no se revela qué usernames están registrados.
+    if usuario is None or not check_password_hash(usuario["password_hash"], password):
+        return respuesta_error("Credenciales incorrectas.", 401)
+
+    token = create_access_token(
+        identity=usuario["username"],
+        additional_claims={"rol": usuario["rol"]},
+    )
+    return jsonify({
+        "access_token": token,
+        "username": usuario["username"],
+        "rol": usuario["rol"],
+    }), 200
 # Siempre al final del bloque: registra todas las rutas del Blueprint.
 app.register_blueprint(api)
 
