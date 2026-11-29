@@ -234,3 +234,97 @@ def obtener_ultimos_estudiantes(limite=5):
            LIMIT %s""",
         (limite,),
     )
+
+# =====================================================================
+#  PRÁCTICA 3: API, USUARIOS Y TOKENS
+# =====================================================================
+def _insertar(sql, params=()):
+    """INSERT con cursor. Igual que _escribir, pero devuelve el id nuevo."""
+    conn = conectar()
+    cur = None
+    try:
+        cur = conn.cursor()
+        cur.execute(sql, params)
+        conn.commit()
+        return cur.lastrowid
+    except mysql.connector.Error:
+        conn.rollback()
+        raise
+    finally:
+        if cur:
+            cur.close()
+        conn.close()
+
+
+# ----------------------------------------------- ESTUDIANTES (para la API)
+def obtener_estudiante_detalle(id):
+    """Un estudiante con el nombre de su carrera, o None si no existe."""
+    return _leer(
+        """SELECT e.id, e.nombre, e.apellido, e.correo,
+                  e.carrera_id, c.nombre AS carrera
+           FROM estudiantes e
+           JOIN carreras c ON c.id = e.carrera_id
+           WHERE e.id = %s""",
+        (id,),
+        uno=True,
+    )
+
+
+def insertar_estudiante_id(nombre, apellido, correo, carrera_id):
+    """Crea un estudiante y devuelve su id (para responder 201)."""
+    return _insertar(
+        """INSERT INTO estudiantes (nombre, apellido, correo, carrera_id)
+           VALUES (%s, %s, %s, %s)""",
+        (nombre, apellido, correo, carrera_id),
+    )
+
+
+# ------------------------------------------------------------- USUARIOS
+def obtener_usuario(username):
+    """Incluye password_hash: solo se usa para verificar el login."""
+    return _leer(
+        "SELECT id, username, password_hash, rol FROM usuarios WHERE username = %s",
+        (username,),
+        uno=True,
+    )
+
+
+def obtener_usuario_por_id(id):
+    return _leer(
+        "SELECT id, username, rol FROM usuarios WHERE id = %s", (id,), uno=True
+    )
+
+
+def listar_usuarios():
+    """Nunca devuelve el hash de la contraseña."""
+    return _leer("SELECT id, username, rol FROM usuarios ORDER BY username")
+
+
+def crear_usuario(username, password_hash, rol):
+    return _insertar(
+        "INSERT INTO usuarios (username, password_hash, rol) VALUES (%s, %s, %s)",
+        (username, password_hash, rol),
+    )
+
+
+def borrar_usuario(id):
+    _escribir("DELETE FROM usuarios WHERE id = %s", (id,))
+
+
+# ------------------------------------------ TOKENS REVOCADOS (cerrar sesión)
+def revocar_token(jti, expira_en):
+    _escribir(
+        "INSERT IGNORE INTO tokens_revocados (jti, expira_en) VALUES (%s, %s)",
+        (jti, expira_en),
+    )
+
+
+def token_revocado(jti):
+    fila = _leer(
+        "SELECT jti FROM tokens_revocados WHERE jti = %s", (jti,), uno=True
+    )
+    return fila is not None
+
+
+def limpiar_tokens_vencidos():
+    _escribir("DELETE FROM tokens_revocados WHERE expira_en < NOW()")
