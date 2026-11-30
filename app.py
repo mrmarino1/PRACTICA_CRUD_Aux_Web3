@@ -4,12 +4,15 @@ import re
 import mysql.connector
 from dotenv import load_dotenv
 from flask import (Blueprint, Flask, abort, flash, jsonify, redirect, render_template,
-                   render_template_string, request, url_for)
+                   make_response, render_template_string, request, url_for)
 import db
-from datetime import timedelta
-from flask_jwt_extended import JWTManager, create_access_token
-from werkzeug.security import check_password_hash
-from auth import roles_requeridos
+from datetime import datetime, timedelta
+from flask_jwt_extended import (JWTManager, create_access_token, get_jwt,
+                                get_jwt_identity, jwt_required,
+                                set_access_cookies, unset_jwt_cookies,
+                                verify_jwt_in_request)
+from werkzeug.security import check_password_hash, generate_password_hash
+from auth import roles_requeridos, web_roles_requeridos
 
 load_dotenv()
 
@@ -22,6 +25,12 @@ if not jwt_secret:
 
 app.config["JWT_SECRET_KEY"] = jwt_secret
 app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(minutes=30)   # expira en 30 min
+# El navegador guarda el JWT en una cookie HttpOnly; Thunder Client sigue
+# usando el encabezado Authorization: Bearer. Ambos pasan por las mismas reglas.
+app.config["JWT_TOKEN_LOCATION"] = ["headers", "cookies"]
+app.config["JWT_COOKIE_SECURE"] = False      # pon True si algún día usas HTTPS
+app.config["JWT_COOKIE_SAMESITE"] = "Lax"    # el navegador no envía la cookie desde otros sitios
+app.config["JWT_COOKIE_CSRF_PROTECT"] = False
 jwt = JWTManager(app)
 
 @jwt.unauthorized_loader
@@ -44,6 +53,34 @@ def token_vencido(jwt_header, jwt_payload):
         "ok": False,
         "mensaje": "El token venció. Inicia sesión otra vez en /api/login.",
     }), 401
+
+@jwt.token_in_blocklist_loader
+def token_en_lista_negra(jwt_header, jwt_payload):
+    """Rechaza los tokens que se cancelaron al cerrar sesión."""
+    return db.token_revocado(jwt_payload["jti"])
+
+
+@jwt.revoked_token_loader
+def token_cancelado(jwt_header, jwt_payload):
+    return jsonify({
+        "ok": False,
+        "mensaje": "La sesión fue cerrada. Inicia sesión otra vez.",
+    }), 401
+
+
+@app.context_processor
+def inyectar_sesion():
+    """Pone la variable 'usuario' (username y rol) en TODAS las plantillas."""
+    usuario = None
+    try:
+        verify_jwt_in_request(optional=True)
+        datos = get_jwt()
+        if datos:
+            usuario = {"username": get_jwt_identity(), "rol": datos.get("rol")}
+    except Exception:
+        usuario = None   # token vencido, falso o cancelado: se trata como sin sesión
+    return {"usuario": usuario}
+
 
 app.secret_key = os.getenv("SECRET_KEY", "clave-de-desarrollo")
 
@@ -141,6 +178,7 @@ def listar_carreras():
 
 
 @app.route("/carreras/nueva", methods=["GET", "POST"])
+@web_roles_requeridos("editor", "admin")
 def crear_carrera():
     if request.method == "POST":
         datos, errores = validar_carrera(request.form)
@@ -172,6 +210,7 @@ def detalle_carrera(id):
 
 
 @app.route("/carreras/<int:id>/editar", methods=["GET", "POST"])
+@web_roles_requeridos("editor", "admin")
 def editar_carrera(id):
     carrera = db.obtener_carrera(id)
     if carrera is None:
@@ -202,6 +241,7 @@ def editar_carrera(id):
 
 
 @app.route("/carreras/<int:id>/eliminar", methods=["POST"])
+@web_roles_requeridos("admin")
 def eliminar_carrera(id):
     carrera = db.obtener_carrera(id)
     if carrera is None:
@@ -230,6 +270,7 @@ def listar_estudiantes():
     return render_template("estudiantes/lista.html")
 
 @app.route("/estudiantes/nuevo", methods=["GET", "POST"])
+@web_roles_requeridos("editor", "admin")
 def crear_estudiante():
     carreras = db.obtener_carreras()
     if request.method == "POST":
@@ -258,6 +299,7 @@ def crear_estudiante():
 
 
 @app.route("/estudiantes/<int:id>/editar", methods=["GET", "POST"])
+@web_roles_requeridos("editor", "admin")
 def editar_estudiante(id):
     estudiante = db.obtener_estudiante(id)
     if estudiante is None:
@@ -296,6 +338,7 @@ def editar_estudiante(id):
 
 
 @app.route("/estudiantes/<int:id>/eliminar", methods=["POST"])
+@web_roles_requeridos("admin")
 def eliminar_estudiante(id):
     if db.obtener_estudiante(id) is None:
         abort(404)
@@ -543,6 +586,148 @@ def login():
         "username": usuario["username"],
         "rol": usuario["rol"],
     }), 200
+# ------------------------------------------------------------------- ME
+@api.route("/me", methods=["GET"])
+@jwt_required()
+def me():
+    """Quién eres según tu token (útil para comprobar la sesión)."""
+    datos = get_jwt()
+    return jsonify({
+        "ok": True,
+        "username": get_jwt_identity(),
+        "rol": datos.get("rol"),
+        "expira": datetime.fromtimestamp(datos["exp"]).isoformat(timespec="seconds"),
+        "segundos_restantes": max(0, int(datos["exp"] - datetime.now().timestamp())),
+    }), 200
+
+
+# ------------------------------------------- USUARIOS (solo administradores)
+USERNAME_RE = re.compile(r"^[A-Za-z0-9_.-]{3,50}$")
+ROLES_VALIDOS = ("admin", "editor")
+
+
+@api.route("/usuarios", methods=["GET"])
+@roles_requeridos("admin")
+def api_listar_usuarios():
+    """Nunca incluye el hash de la contraseña."""
+    return jsonify({"ok": True, "usuarios": db.listar_usuarios()}), 200
+
+
+@api.route("/usuarios", methods=["POST"])
+@roles_requeridos("admin")
+def api_crear_usuario():
+    datos = request.get_json(silent=True)
+    if not isinstance(datos, dict):
+        return respuesta_error("Envía un JSON con username, password y rol.", 400)
+
+    username = datos.get("username")
+    password = datos.get("password")
+    rol = datos.get("rol")
+
+    errores = {}
+    if not isinstance(username, str) or not USERNAME_RE.match(username.strip()):
+        errores["username"] = "De 3 a 50 caracteres: letras, números, punto, guion o guion bajo."
+    if not isinstance(password, str) or len(password) < 6:
+        errores["password"] = "Debe tener al menos 6 caracteres."
+    elif len(password) > 128:
+        errores["password"] = "No puede pasar de 128 caracteres."
+    if rol not in ROLES_VALIDOS:
+        errores["rol"] = "Debe ser 'admin' o 'editor'."
+    if errores:
+        return respuesta_error("Datos inválidos.", 400, errores)
+
+    username = username.strip()
+    if db.obtener_usuario(username) is not None:
+        return respuesta_error("El usuario ya existe.", 409,
+                               {"username": "Ese nombre de usuario ya está en uso."})
+    try:
+        nuevo_id = db.crear_usuario(username, generate_password_hash(password), rol)
+    except mysql.connector.IntegrityError as e:
+        if e.errno == 1062:   # dos peticiones a la vez con el mismo nombre
+            return respuesta_error("El usuario ya existe.", 409,
+                                   {"username": "Ese nombre de usuario ya está en uso."})
+        raise
+    return jsonify({
+        "ok": True,
+        "mensaje": "Usuario creado correctamente.",
+        "usuario": {"id": nuevo_id, "username": username, "rol": rol},
+    }), 201
+
+
+@api.route("/usuarios/<int:id>", methods=["DELETE"])
+@roles_requeridos("admin")
+def api_eliminar_usuario(id):
+    usuario = db.obtener_usuario_por_id(id)
+    if usuario is None:
+        return respuesta_error("El usuario no existe.", 404)
+    # Así siempre queda al menos un admin: quien borra es admin y no puede borrarse a sí mismo.
+    if usuario["username"] == get_jwt_identity():
+        return respuesta_error("No puedes eliminar tu propio usuario.", 400)
+    db.borrar_usuario(id)
+    return jsonify({"ok": True, "mensaje": "Usuario eliminado correctamente."}), 200
+
+
+# ---------------------------------------------------------------- LOGOUT
+@api.route("/logout", methods=["POST"])
+@jwt_required()
+def logout():
+    """Cancela el token actual: deja de servir aunque no haya vencido."""
+    datos = get_jwt()
+    db.revocar_token(datos["jti"], datetime.fromtimestamp(datos["exp"]))
+    db.limpiar_tokens_vencidos()
+    respuesta = jsonify({"ok": True, "mensaje": "Sesión cerrada correctamente."})
+    unset_jwt_cookies(respuesta)   # borra la cookie del navegador (si la hay)
+    return respuesta, 200
+
+
+# ------------------------------------------------- LOGIN DE LA WEB (cookie)
+@app.route("/login", methods=["GET", "POST"])
+def login_pagina():
+    """GET: muestra el formulario. POST: lo llama login.js.
+
+    El POST reutiliza la validación de /api/login y además guarda el JWT en
+    una cookie HttpOnly. /api/login (para Thunder Client) sigue devolviendo
+    solo el token, sin cookies.
+    """
+    if request.method == "GET":
+        siguiente = request.args.get("siguiente", "")
+        if (not siguiente.startswith("/") or siguiente.startswith("//")
+                or "\\" in siguiente or siguiente.startswith("/login")):
+            siguiente = url_for("listar_carreras")
+        return render_template("login.html", siguiente=siguiente)
+
+    respuesta = make_response(login())       # misma validación que /api/login
+    if respuesta.status_code != 200:
+        return respuesta
+    datos = respuesta.get_json()
+    token = datos.pop("access_token")        # el token no llega al JavaScript
+    nueva = jsonify(datos)
+    set_access_cookies(nueva, token)
+    return nueva
+
+
+# ---------------------------------------- PÁGINA DE USUARIOS (solo admin)
+@app.route("/usuarios")
+@web_roles_requeridos("admin")
+def listar_usuarios_pagina():
+    # La lista y el formulario de alta usan /api/usuarios desde usuarios.js
+    return render_template("usuarios.html")
+
+
+@app.route("/usuarios/<int:id>/eliminar", methods=["POST"])
+@web_roles_requeridos("admin")
+def eliminar_usuario_pagina(id):
+    usuario = db.obtener_usuario_por_id(id)
+    if usuario is None:
+        abort(404)
+    if usuario["username"] == get_jwt_identity():
+        flash("No puedes eliminar tu propio usuario.", "warning")
+    else:
+        db.borrar_usuario(id)
+        flash(f"Usuario «{usuario['username']}» eliminado correctamente.", "success")
+    return redirect(url_for("listar_usuarios_pagina"))
+
+
 # Siempre al final del bloque: registra todas las rutas del Blueprint.
 app.register_blueprint(api)
 

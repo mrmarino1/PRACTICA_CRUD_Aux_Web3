@@ -1,26 +1,50 @@
-PRÁCTICA: CRUD con Flask y MySQL (XAMPP)
-=========================================
+PRÁCTICA 3: API REST con Flask, JWT y roles (MySQL / XAMPP)
+============================================================
+
+Instrucciones para ejecutar el proyecto.
+(Más detalles de la API, las rutas y las capturas: ver README.md)
+
+
+USUARIOS CON LOS QUE SE PUEDE INICIAR SESIÓN
+--------------------------------------------
+   Usuario    Contraseña    Rol      Qué puede hacer
+   ---------  ------------  -------  -----------------------------------------
+   admin      Admin123*     admin    Todo: consultar, crear, editar, eliminar
+                                     y administrar usuarios.
+   editor     Editor123*    editor   Consultar, crear y editar (no elimina).
+
+   Sin iniciar sesión: solo consultar.
+
+   Estos usuarios vienen dentro del archivo academico1.sql. Si al iniciar
+   sesión sale "Credenciales incorrectas", créalos con el Paso 5.
+
 
 REQUISITOS
-- Python 3.10 o superior
-- XAMPP (Apache y MySQL)
-- Conexión a internet (Bootstrap, iconos, fuente e imágenes se cargan por CDN)
+----------
+   - Python 3.10 o superior
+   - XAMPP (Apache y MySQL)
+   - Conexión a internet (Bootstrap, iconos, fuente e imágenes se cargan por CDN)
+   - Para probar la API: Thunder Client (extensión de VS Code)
 
 
 PASO 1: INICIAR XAMPP
+---------------------
    Abre el panel de XAMPP y pulsa "Start" en Apache y en MySQL.
 
 
 PASO 2: IMPORTAR LA BASE DE DATOS
+---------------------------------
    1. Entra a http://localhost/phpmyadmin
    2. Pestaña "Importar".
-   3. Elige el archivo academico.sql y pulsa "Continuar".
+   3. Elige el archivo academico1.sql y pulsa "Continuar".
 
-   Esto crea la base "academico" con las tablas carreras y estudiantes
+   Esto crea la base "academico1" con las tablas:
+      carreras, estudiantes, usuarios y tokens_revocados
    (motor InnoDB), sus claves y restricciones, y datos de ejemplo.
 
 
 PASO 3: CREAR EL ENTORNO VIRTUAL E INSTALAR
+-------------------------------------------
    Abre una terminal dentro de la carpeta del proyecto.
 
    Windows:
@@ -38,38 +62,117 @@ PASO 3: CREAR EL ENTORNO VIRTUAL E INSTALAR
       Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 
 
-PASO 4: CONFIGURAR LA CONEXIÓN
-   Copia el archivo .env.example y renómbralo a .env
-   (si el archivo .env ya existe, este paso no es necesario).
+PASO 4: CONFIGURAR EL ARCHIVO .env
+----------------------------------
+   El archivo .env no se entrega (tiene claves). Se crea a partir de la plantilla:
 
    Windows:        copy .env.example .env
    Linux / macOS:  cp .env.example .env
 
-   Valores por defecto de XAMPP: usuario root, sin contraseña.
-   Si los tuyos son distintos, edita el archivo .env.
+   Abre el .env y comprueba estos valores (los de XAMPP por defecto):
+
+      DB_HOST=localhost
+      DB_USER=root
+      DB_PASSWORD=
+      DB_NAME=academico1
+      SECRET_KEY=cambia-esta-clave
+      JWT_SECRET=cambia-esta-clave-por-una-larga
+
+   Cambia JWT_SECRET por una clave larga. Para generar una:
+      python -c "import secrets; print(secrets.token_hex(32))"
+
+   Si tu MySQL tiene otro usuario o contraseña, edita DB_USER y DB_PASSWORD.
 
 
-PASO 5: EJECUTAR
+PASO 5: CREAR LOS USUARIOS (solo si no existen)
+-----------------------------------------------
+   Si academico1.sql ya trajo a admin y editor, omite este paso.
+
+   Windows:
+      python crear_usuario.py admin admin Admin123*
+      python crear_usuario.py editor editor Editor123*
+
+   Linux / macOS (con comillas, por el asterisco):
+      python crear_usuario.py admin admin 'Admin123*'
+      python crear_usuario.py editor editor 'Editor123*'
+
+   El script guarda la contraseña cifrada (nunca en texto plano).
+   Para crear otro usuario:
+      python crear_usuario.py <usuario> <admin|editor> <contraseña>
+
+
+PASO 6: EJECUTAR
+----------------
    python app.py
 
-   Abre http://127.0.0.1:5000 en el navegador.
+   Interfaz web:  http://127.0.0.1:5000
+   API:           http://127.0.0.1:5000/api
    Para detener el servidor, pulsa Ctrl + C en la terminal.
 
 
+CÓMO PROBAR LA INTERFAZ WEB
+---------------------------
+   1. Abre http://127.0.0.1:5000 sin iniciar sesión: solo se puede consultar.
+   2. Pulsa "Iniciar sesión" y entra como editor: aparecen "Nuevo" y "Editar",
+      pero no "Eliminar".
+   3. Pulsa "Salir" y entra como admin: aparecen todos los botones y el menú
+      "Usuarios" (alta y baja de usuarios).
+
+
+CÓMO PROBAR LA API (Thunder Client)
+-----------------------------------
+   1. Iniciar sesión:
+         POST http://127.0.0.1:5000/api/login
+         Body (JSON): {"username": "admin", "password": "Admin123*"}
+      Responde 200 con "access_token". Cópialo (sin comillas).
+
+   2. En las rutas protegidas, pestaña Auth -> Bearer -> pega el token.
+      (Equivale al encabezado:  Authorization: Bearer <token>)
+
+   3. Rutas de estudiantes:
+         GET     /api/estudiantes          Público
+         POST    /api/estudiantes          editor, admin
+         PUT     /api/estudiantes/<id>     editor, admin
+         DELETE  /api/estudiantes/<id>     admin
+
+      Cuerpo para crear o editar (JSON):
+         {"nombre": "Prueba", "apellido": "Thunder",
+          "correo": "prueba.thunder@correo.com", "carrera_id": 1}
+
+   4. El token dura 30 minutos. Si vence, vuelve a iniciar sesión.
+
+   Códigos que devuelve la API:
+      200 correcto   201 creado   400 datos inválidos   401 sin token o inválido
+      403 sin permiso por el rol   404 no existe   409 correo repetido
+
+
 ARCHIVOS DEL PROYECTO
-   app.py            Configuración de Flask y rutas (sin SQL)
-   db.py             Conexión y todas las consultas SQL
-   academico.sql     Base de datos exportada desde phpMyAdmin
-   requirements.txt  Dependencias
-   .env.example      Plantilla de configuración de la base de datos
-   templates/        Plantillas HTML (Jinja2)
-   static/           CSS y JavaScript
+---------------------
+   app.py             Configuración de Flask y JWT, y rutas (sin SQL)
+   db.py              Conexión y TODAS las consultas SQL (cursor + parámetros)
+   auth.py            Decoradores de roles
+   crear_usuario.py   Registra usuarios con la contraseña cifrada
+   academico1.sql     Base de datos exportada desde phpMyAdmin
+   requirements.txt   Dependencias
+   .env.example       Plantilla de configuración
+   README.md          Descripción completa, rutas y capturas
+   capturas/          Capturas de Thunder Client
+   templates/         Plantillas HTML (Jinja2)
+   static/            CSS y JavaScript
 
 
 SI ALGO FALLA
+-------------
    - "Can't connect to MySQL server": MySQL no está iniciado en XAMPP.
-   - "Unknown database 'academico'": falta importar academico.sql (Paso 2).
-   - "Access denied for user": revisa DB_USER y DB_PASSWORD en el archivo .env.
+   - "Unknown database 'academico1'": falta importar academico1.sql (Paso 2).
+   - "Falta JWT_SECRET en el archivo .env": falta crear el .env (Paso 4).
+   - "Access denied for user": revisa DB_USER y DB_PASSWORD en el .env.
+   - "Credenciales incorrectas": revisa mayúsculas y el asterisco final de la
+     contraseña, o crea los usuarios (Paso 5).
    - "ModuleNotFoundError": el entorno no está activo; actívalo y repite
      pip install -r requirements.txt.
+   - Error 500 en rutas protegidas: falta la tabla tokens_revocados; vuelve a
+     importar academico1.sql.
    - La página se ve sin estilos: sin internet, o recarga con Ctrl + F5.
+   - 401 al usar un token: venció (30 minutos) o se cerró la sesión; vuelve a
+     iniciar sesión.

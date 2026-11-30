@@ -17,6 +17,11 @@ function esc(valor) {
   return String(valor ?? "").replace(/[&<>"']/g, (c) => MAPA_HTML[c]);
 }
 
+// ---------- SESIÓN (el rol llega desde el servidor en <body data-rol>) ----------
+const ROL = document.body.dataset.rol || "";          // "", "editor" o "admin"
+const PUEDE_EDITAR = ROL === "editor" || ROL === "admin";
+const ES_ADMIN = ROL === "admin";
+
 // ---------- TOASTS ----------
 const ICONOS_TOAST = {
   success: "check-circle-fill",
@@ -70,7 +75,30 @@ function filaVacia(columnas, icono, texto) {
   return `<tr><td colspan="${columnas}"><div class="vacio">
     <i class="bi bi-${icono}"></i>${esc(texto)}</div></td></tr>`;
 }
+// Botones de "Acciones" según el rol: todos ven; editor y admin editan; solo admin elimina.
+function botonesAccion({ ver, editar, eliminar, nombre }) {
+  let html = "";
+  if (ver) {
+    html += `<a class="btn btn-sm btn-outline-secondary" href="${ver}"
+      data-bs-toggle="tooltip" title="Ver estudiantes" aria-label="Ver estudiantes"><i class="bi bi-eye"></i></a> `;
+  }
+  if (editar && PUEDE_EDITAR) {
+    html += `<a class="btn btn-sm btn-outline-secondary" href="${editar}"
+      data-bs-toggle="tooltip" title="Editar" aria-label="Editar"><i class="bi bi-pencil-square"></i></a> `;
+  }
+  if (eliminar && ES_ADMIN) {
+    html += `<button type="button" class="btn btn-sm btn-outline-danger"
+      data-eliminar-url="${eliminar}" data-eliminar-nombre="${esc(nombre)}"
+      data-bs-toggle="tooltip" title="Eliminar" aria-label="Eliminar"><i class="bi bi-trash3"></i></button>`;
+  }
+  return html || '<span class="text-muted small"><i class="bi bi-lock me-1"></i>Solo lectura</span>';
+}
 
+// Cierra la sesión (revoca el token) y vuelve al login.
+async function cerrarSesion() {
+  try { await fetch("/api/logout", { method: "POST" }); } catch (_) { /* salimos igual */ }
+  location.href = "/login?salio=1";
+}
 // ---------- AVATARES ----------
 // Círculo con iniciales (también es el respaldo si la imagen no carga).
 function avatarIniciales(nombre, apellido) {
@@ -145,9 +173,20 @@ document.addEventListener("DOMContentLoaded", () => {
       );
     } catch (_) { /* si el JSON viene mal, no pasa nada */ }
   }
+  // Mensaje pendiente (por ejemplo, la bienvenida tras iniciar sesión)
+  try {
+    const pendiente = sessionStorage.getItem("mensajeInicio");
+    if (pendiente) {
+      sessionStorage.removeItem("mensajeInicio");
+      const [tipo, texto] = JSON.parse(pendiente);
+      mostrarAlerta(texto, tipo);
+    }
+  } catch (_) { /* sin almacenamiento */ }
 });
 
 document.addEventListener("click", (e) => {
+  // Botón Salir
+  if (e.target.closest("#btnSalir")) { cerrarSesion(); return; }
   // Botón de tema
   if (e.target.closest("#btnTema")) {
     const nuevo = temaActual() === "dark" ? "light" : "dark";

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block titulo %}Iniciar sesión{% endblock %}
+{% block contenido %}
+<div class="row justify-content-center">
+  <div class="col-md-7 col-lg-5">
+    <div class="card">
+      <div class="card-body p-4">
+
+        <div class="text-center mb-4">
+          <div class="stat-icono bg-sky mx-auto mb-3"><i class="bi bi-person-lock"></i></div>
+          <h1 class="h4 fw-bold mb-1">Iniciar sesión</h1>
+          <p class="text-muted small mb-0">
+            Sin sesión solo puedes consultar. Según tu rol, también podrás crear, editar o eliminar.
+          </p>
+        </div>
+
+        {% if usuario %}
+        <div class="alert alert-info d-flex align-items-center" role="alert">
+          <i class="bi bi-info-circle-fill me-2 fs-5"></i>
+          <div>Ya tienes sesión como <strong>{{ usuario.username }}</strong> ({{ usuario.rol }}).</div>
+        </div>
+        {% endif %}
+
+        <form id="formLogin" novalidate data-siguiente="{{ siguiente }}">
+          <div class="mb-3">
+            <label class="form-label fw-semibold" for="username">Usuario</label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="bi bi-person"></i></span>
+              <input class="form-control" id="username" name="username" maxlength="50"
+                     autocomplete="username" required autofocus>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold" for="password">Contraseña</label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="bi bi-key"></i></span>
+              <input type="password" class="form-control" id="password" name="password"
+                     autocomplete="current-password" required>
+              <button class="btn btn-outline-secondary" type="button" id="verPassword"
+                      aria-label="Mostrar contraseña"><i class="bi bi-eye"></i></button>
+            </div>
+          </div>
+
+          <div id="errorLogin" class="text-danger small mb-3" role="alert" hidden></div>
+
+          <button type="submit" class="btn btn-primary w-100">
+            <i class="bi bi-box-arrow-in-right me-1"></i>Entrar
+          </button>
+        </form>
+
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/login.js') }}"></script>
+{% endblock %}

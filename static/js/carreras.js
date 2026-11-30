@@ -73,18 +73,14 @@ function filaCarrera(c, i) {
     </td>
     <td>${c.descripcion ? esc(c.descripcion) : '<span class="text-muted">—</span>'}</td>
     <td class="text-center"><span class="badge badge-conteo">${c.total_estudiantes}</span></td>
-    <td class="text-end text-nowrap">
-      <a class="btn btn-sm btn-outline-secondary" href="/carreras/${c.id}"
-         data-bs-toggle="tooltip" title="Ver estudiantes" aria-label="Ver estudiantes"><i class="bi bi-eye"></i></a>
-      <a class="btn btn-sm btn-outline-secondary" href="/carreras/${c.id}/editar"
-         data-bs-toggle="tooltip" title="Editar" aria-label="Editar"><i class="bi bi-pencil-square"></i></a>
-      <button type="button" class="btn btn-sm btn-outline-danger"
-         data-eliminar-url="/carreras/${c.id}/eliminar" data-eliminar-nombre="${esc(c.nombre)}"
-         data-bs-toggle="tooltip" title="Eliminar" aria-label="Eliminar"><i class="bi bi-trash3"></i></button>
-    </td>
+    <td class="text-end text-nowrap">${botonesAccion({
+      ver: `/carreras/${c.id}`,
+      editar: `/carreras/${c.id}/editar`,
+      eliminar: `/carreras/${c.id}/eliminar`,
+      nombre: c.nombre,
+    })}</td>
   </tr>`;
 }
-
 async function cargarCarreras() {
   tablaCarreras.innerHTML = filasEsqueleto(4);
   try {

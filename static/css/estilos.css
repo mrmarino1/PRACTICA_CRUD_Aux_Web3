@@ -1,5 +1,6 @@
 /* ============ PALETA CLARA (cambia los colores aquí) ============ */
-:root, [data-bs-theme="light"] {
+:root,
+[data-bs-theme="light"] {
   --butter: #F7E7A6;
   --butter-soft: #FCF4D2;
   --latte: #CDAE8B;
@@ -7,11 +8,14 @@
   --latte-dark: #8B6B4A;
   --sky: #9CCBEA;
   --sky-dark: #6FB1DC;
-  --espresso: #3B2E27;      /* tinta fija: texto SOBRE butter / latte / sky */
+  --espresso: #3B2E27;
+  /* tinta fija: texto SOBRE butter / latte / sky */
   --cream: #FDF9F0;
 
-  --texto: #3B2E27;         /* texto general (cambia con el tema) */
-  --superficie: #FFFFFF;    /* fondo de tarjetas */
+  --texto: #3B2E27;
+  /* texto general (cambia con el tema) */
+  --superficie: #FFFFFF;
+  /* fondo de tarjetas */
   --resaltado: var(--butter);
   --sombra: rgba(59, 46, 39, .06);
   --nav-bg: var(--latte);
@@ -65,18 +69,42 @@
   background: var(--nav-bg);
   box-shadow: 0 2px 0 rgba(59, 46, 39, .08);
 }
-.navbar-cafe .navbar-brand { color: var(--nav-texto); font-weight: 800; }
+
+.navbar-cafe .navbar-brand {
+  color: var(--nav-texto);
+  font-weight: 800;
+}
+
 .navbar-cafe .nav-link {
   color: var(--nav-texto);
   border-radius: 999px;
   padding-inline: 1rem;
   transition: background-color .2s ease;
 }
-.navbar-cafe .nav-link:hover { background: var(--nav-hover); }
-.navbar-cafe .nav-link.active { background: var(--butter); color: var(--espresso); font-weight: 700; }
-.navbar-cafe .btn-tema { background: none; border: 0; line-height: 1.5; }
-[data-bs-theme="dark"] .navbar-cafe .navbar-toggler { border-color: rgba(255, 255, 255, .35); }
-[data-bs-theme="dark"] .navbar-cafe .navbar-toggler-icon { filter: invert(1); }
+
+.navbar-cafe .nav-link:hover {
+  background: var(--nav-hover);
+}
+
+.navbar-cafe .nav-link.active {
+  background: var(--butter);
+  color: var(--espresso);
+  font-weight: 700;
+}
+
+.navbar-cafe .btn-tema {
+  background: none;
+  border: 0;
+  line-height: 1.5;
+}
+
+[data-bs-theme="dark"] .navbar-cafe .navbar-toggler {
+  border-color: rgba(255, 255, 255, .35);
+}
+
+[data-bs-theme="dark"] .navbar-cafe .navbar-toggler-icon {
+  filter: invert(1);
+}
 
 /* ============ TÍTULOS ============ */
 .titulo-pagina {
@@ -93,17 +121,26 @@
   box-shadow: 0 4px 14px var(--sombra);
   overflow: hidden;
 }
+
 .table {
   --bs-table-color: var(--texto);
   --bs-table-bg: transparent;
   --bs-table-border-color: var(--latte-soft);
 }
-.table > thead {
+
+.table>thead {
   --bs-table-bg: var(--latte-soft);
   --bs-table-color: var(--texto);
 }
-.table-hover { --bs-table-hover-bg: var(--butter-soft); --bs-table-hover-color: var(--texto); }
-.placeholder { background-color: var(--latte); }
+
+.table-hover {
+  --bs-table-hover-bg: var(--butter-soft);
+  --bs-table-hover-color: var(--texto);
+}
+
+.placeholder {
+  background-color: var(--latte);
+}
 
 .badge-conteo {
   background: var(--butter);
@@ -129,6 +166,7 @@
   --bs-btn-focus-shadow-rgb: 111, 177, 220;
   font-weight: 700;
 }
+
 .btn-outline-secondary {
   --bs-btn-color: var(--latte-dark);
   --bs-btn-border-color: var(--latte);
@@ -140,16 +178,31 @@
   --bs-btn-active-border-color: var(--latte);
   --bs-btn-focus-shadow-rgb: 205, 174, 139;
 }
-.btn { transition: transform .15s ease, background-color .15s ease, box-shadow .15s ease; }
-.btn:not(:disabled):hover { transform: translateY(-1px); }
-.btn:not(:disabled):active { transform: translateY(0); }
+
+.btn {
+  transition: transform .15s ease, background-color .15s ease, box-shadow .15s ease;
+}
+
+.btn:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+
+.btn:not(:disabled):active {
+  transform: translateY(0);
+}
 
 /* ============ FORMULARIOS ============ */
-.form-control:focus, .form-select:focus {
+.form-control:focus,
+.form-select:focus {
   border-color: var(--sky-dark);
   box-shadow: 0 0 0 .25rem rgba(111, 177, 220, .3);
 }
-.input-group-text { background: var(--latte-soft); border-color: var(--latte-soft); color: var(--latte-dark); }
+
+.input-group-text {
+  background: var(--latte-soft);
+  border-color: var(--latte-soft);
+  color: var(--latte-dark);
+}
 
 /* ============ PAGINACIÓN ============ */
 .pagination {
@@ -170,12 +223,16 @@
 }
 
 /* ============ ALERTAS EN LÍNEA (avisos dentro de la página) ============ */
-.alert { border-radius: .75rem; }
+.alert {
+  border-radius: .75rem;
+}
+
 .alert-warning {
   --bs-alert-color: var(--alerta-warn-txt);
   --bs-alert-bg: var(--alerta-warn-bg);
   --bs-alert-border-color: var(--alerta-warn-borde);
 }
+
 .alert-info {
   --bs-alert-color: var(--alerta-info-txt);
   --bs-alert-bg: var(--alerta-info-bg);
@@ -195,113 +252,298 @@
   box-shadow: 0 10px 28px rgba(0, 0, 0, .18);
   overflow: hidden;
 }
-.toast-cafe.toast-success { --acento: #2E9E6B; }
-.toast-cafe.toast-danger  { --acento: #D9534F; }
-.toast-cafe.toast-warning { --acento: #E0B93A; }
-.toast-cafe.toast-info    { --acento: var(--sky-dark); }
-.toast-cafe .toast-icono { color: var(--acento); font-size: 1.35rem; }
-.toast-cafe.show { animation: entrarToast .35s cubic-bezier(.2, .8, .2, 1); }
+
+.toast-cafe.toast-success {
+  --acento: #2E9E6B;
+}
+
+.toast-cafe.toast-danger {
+  --acento: #D9534F;
+}
+
+.toast-cafe.toast-warning {
+  --acento: #E0B93A;
+}
+
+.toast-cafe.toast-info {
+  --acento: var(--sky-dark);
+}
+
+.toast-cafe .toast-icono {
+  color: var(--acento);
+  font-size: 1.35rem;
+}
+
+.toast-cafe.show {
+  animation: entrarToast .35s cubic-bezier(.2, .8, .2, 1);
+}
 
 .toast-progreso {
-  position: absolute; left: 0; bottom: 0;
-  height: 3px; width: 100%;
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
   background: var(--acento);
   transform-origin: left;
   animation: encoger linear forwards;
 }
+
 /* Mientras el mouse (o el teclado) está sobre el toast, no se cierra */
 .toast-cafe:hover .toast-progreso,
-.toast-cafe:focus-within .toast-progreso { animation: none; transform: scaleX(1); }
+.toast-cafe:focus-within .toast-progreso {
+  animation: none;
+  transform: scaleX(1);
+}
 
 /* ============ MODAL ============ */
-.modal-content { border: 0; border-radius: 1rem; }
-.modal-header { background: var(--latte-soft); border-bottom: 0; }
-.modal-footer { border-top: 0; }
+.modal-content {
+  border: 0;
+  border-radius: 1rem;
+}
+
+.modal-header {
+  background: var(--latte-soft);
+  border-bottom: 0;
+}
+
+.modal-footer {
+  border-top: 0;
+}
 
 /* ============ TARJETAS DE RESUMEN ============ */
-.stat-card .card-body { display: flex; align-items: center; gap: 1rem; }
+.stat-card .card-body {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
 .stat-icono {
-  width: 3rem; height: 3rem; flex: none;
-  display: grid; place-items: center;
-  border-radius: .8rem; font-size: 1.4rem;
+  width: 3rem;
+  height: 3rem;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: .8rem;
+  font-size: 1.4rem;
   color: var(--espresso);
 }
-.stat-valor { font-size: 1.7rem; font-weight: 800; line-height: 1.1; }
-.stat-etiqueta { font-size: .85rem; color: var(--latte-dark); }
-.stat-valor-texto { font-size: 1rem; font-weight: 800; line-height: 1.2; }
 
-.bg-sky { background-color: var(--sky) !important; }
-.bg-butter { background-color: var(--butter) !important; }
-.bg-latte { background-color: var(--latte) !important; }
+.stat-valor {
+  font-size: 1.7rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.stat-etiqueta {
+  font-size: .85rem;
+  color: var(--latte-dark);
+}
+
+.stat-valor-texto {
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.bg-sky {
+  background-color: var(--sky) !important;
+}
+
+.bg-butter {
+  background-color: var(--butter) !important;
+}
+
+.bg-latte {
+  background-color: var(--latte) !important;
+}
 
 /* ============ BARRAS DE DISTRIBUCIÓN ============ */
-.progress { height: .75rem; background: var(--latte-soft); border-radius: 999px; }
-.progress-bar { border-radius: 999px; }
+.progress {
+  height: .75rem;
+  background: var(--latte-soft);
+  border-radius: 999px;
+}
+
+.progress-bar {
+  border-radius: 999px;
+}
 
 /* ============ AVATARES E IMÁGENES ============ */
-.avatar, .avatar-img {
-  width: 2.4rem; height: 2.4rem; flex: none;
+.avatar,
+.avatar-img {
+  width: 2.4rem;
+  height: 2.4rem;
+  flex: none;
   border-radius: 50%;
 }
+
 .avatar {
-  display: inline-grid; place-items: center;
-  font-size: .85rem; font-weight: 800;
+  display: inline-grid;
+  place-items: center;
+  font-size: .85rem;
+  font-weight: 800;
   color: var(--espresso);
 }
+
 .avatar-img {
   object-fit: cover;
   background: var(--butter-soft);
   border: 2px solid var(--superficie);
   box-shadow: 0 0 0 1px var(--latte-soft);
 }
-.av-sky { background: var(--sky); }
-.av-butter { background: var(--butter); }
-.av-latte { background: var(--latte); }
+
+.av-sky {
+  background: var(--sky);
+}
+
+.av-butter {
+  background: var(--butter);
+}
+
+.av-latte {
+  background: var(--latte);
+}
 
 .thumb-carrera {
-  width: 2.4rem; height: 2.4rem; flex: none;
-  object-fit: cover; border-radius: .6rem;
+  width: 2.4rem;
+  height: 2.4rem;
+  flex: none;
+  object-fit: cover;
+  border-radius: .6rem;
   background: var(--latte-soft);
 }
+
 .banner-carrera {
-  display: block; width: 100%; height: 10rem;
-  object-fit: cover; background: var(--latte-soft);
+  display: block;
+  width: 100%;
+  height: 10rem;
+  object-fit: cover;
+  background: var(--latte-soft);
 }
 
 /* ============ LISTA DE ÚLTIMOS ============ */
-.list-group-item { background: transparent; border-color: var(--latte-soft); color: var(--texto); }
+.list-group-item {
+  background: transparent;
+  border-color: var(--latte-soft);
+  color: var(--texto);
+}
 
 /* ============ ESTADOS VACÍOS ============ */
-.vacio { padding: 3rem 1rem; text-align: center; color: var(--latte-dark); }
-.vacio i { font-size: 2.5rem; display: block; margin-bottom: .5rem; }
+.vacio {
+  padding: 3rem 1rem;
+  text-align: center;
+  color: var(--latte-dark);
+}
+
+.vacio i {
+  font-size: 2.5rem;
+  display: block;
+  margin-bottom: .5rem;
+}
+
+/* ============ SESIÓN EN EL MENÚ ============ */
+.chip-usuario {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .3rem .8rem;
+  border-radius: 999px;
+  background: var(--nav-hover);
+  color: var(--nav-texto);
+  font-size: .85rem;
+  font-weight: 600;
+}
+
+.badge-rol-admin {
+  background: var(--butter);
+  color: var(--espresso);
+}
+
+.badge-rol-editor {
+  background: var(--sky);
+  color: var(--espresso);
+}
 
 /* ============ ANIMACIONES ============ */
 @keyframes entrar {
-  from { opacity: 0; transform: translateY(10px); }
-  to   { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
+
 @keyframes entrarToast {
-  from { opacity: 0; transform: translateX(40px); }
-  to   { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
+
 @keyframes encoger {
-  from { transform: scaleX(1); }
-  to   { transform: scaleX(0); }
+  from {
+    transform: scaleX(1);
+  }
+
+  to {
+    transform: scaleX(0);
+  }
 }
+
 @keyframes flotar {
-  0%, 100% { transform: translateY(0); }
-  50%      { transform: translateY(-10px); }
+
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-10px);
+  }
 }
-.fila-animada { animation: entrar .4s ease both; }
-.flotar { display: inline-block; animation: flotar 3s ease-in-out infinite; }
+
+.fila-animada {
+  animation: entrar .4s ease both;
+}
+
+.flotar {
+  display: inline-block;
+  animation: flotar 3s ease-in-out infinite;
+}
 
 /* Transición suave al cambiar de tema */
-html.cambiando-tema, html.cambiando-tema *, html.cambiando-tema *::before, html.cambiando-tema *::after {
+html.cambiando-tema,
+html.cambiando-tema *,
+html.cambiando-tema *::before,
+html.cambiando-tema *::after {
   transition: background-color .3s ease, color .3s ease, border-color .3s ease !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fila-animada, .flotar, .toast-cafe.show, .toast-progreso { animation: none; }
-  .btn { transition: none; }
-  html.cambiando-tema, html.cambiando-tema * { transition: none !important; }
+
+  .fila-animada,
+  .flotar,
+  .toast-cafe.show,
+  .toast-progreso {
+    animation: none;
+  }
+
+  .btn {
+    transition: none;
+  }
+
+  html.cambiando-tema,
+  html.cambiando-tema * {
+    transition: none !important;
+  }
 }

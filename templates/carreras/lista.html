@@ -3,9 +3,11 @@
 {% block contenido %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
   <h1 class="h3 titulo-pagina mb-0">Carreras</h1>
+    {% if usuario and usuario.rol in ('editor', 'admin') %}
   <a class="btn btn-primary" href="{{ url_for('crear_carrera') }}">
     <i class="bi bi-plus-lg me-1"></i>Nueva carrera
   </a>
+  {% endif %}
 </div>
 
 {# ---------- Tarjetas de resumen ---------- #}

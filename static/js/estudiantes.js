@@ -22,18 +22,16 @@
   function filaEstudiante(e, i) {
     const completo = `${e.nombre} ${e.apellido}`;
     return `<tr class="fila-animada" style="animation-delay:${i * 40}ms">
-            <td><div class="d-flex align-items-center gap-2">${avatar(e.nombre, e.apellido, e.id)}
+      <td><div class="d-flex align-items-center gap-2">${avatar(e.nombre, e.apellido, e.id)}
           <span class="fw-semibold">${esc(e.apellido)}</span></div></td>
       <td>${esc(e.nombre)}</td>
       <td>${esc(e.correo)}</td>
       <td><a href="/carreras/${e.carrera_id}">${esc(e.carrera)}</a></td>
-      <td class="text-end text-nowrap">
-        <a class="btn btn-sm btn-outline-secondary" href="/estudiantes/${e.id}/editar"
-           data-bs-toggle="tooltip" title="Editar" aria-label="Editar"><i class="bi bi-pencil-square"></i></a>
-        <button type="button" class="btn btn-sm btn-outline-danger"
-           data-eliminar-url="/estudiantes/${e.id}/eliminar" data-eliminar-nombre="${esc(completo)}"
-           data-bs-toggle="tooltip" title="Eliminar" aria-label="Eliminar"><i class="bi bi-trash3"></i></button>
-      </td>
+      <td class="text-end text-nowrap">${botonesAccion({
+      editar: `/estudiantes/${e.id}/editar`,
+      eliminar: `/estudiantes/${e.id}/eliminar`,
+      nombre: completo,
+    })}</td>
     </tr>`;
   }
 
