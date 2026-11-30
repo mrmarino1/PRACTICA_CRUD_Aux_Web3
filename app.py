@@ -1,18 +1,15 @@
 """Configuración de Flask y rutas. No contiene SQL: todo está en db.py."""
 import os
 import re
-
 import mysql.connector
 from dotenv import load_dotenv
 from flask import (Blueprint, Flask, abort, flash, jsonify, redirect, render_template,
                    render_template_string, request, url_for)
-
 import db
-
 from datetime import timedelta
-
 from flask_jwt_extended import JWTManager, create_access_token
 from werkzeug.security import check_password_hash
+from auth import roles_requeridos
 
 load_dotenv()
 
@@ -26,6 +23,28 @@ if not jwt_secret:
 app.config["JWT_SECRET_KEY"] = jwt_secret
 app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(minutes=30)   # expira en 30 min
 jwt = JWTManager(app)
+
+@jwt.unauthorized_loader
+def token_ausente(motivo):
+    return jsonify({
+        "ok": False,
+        "mensaje": "Falta el token. Inicia sesión en /api/login y envía "
+                   "el encabezado Authorization: Bearer <token>.",
+    }), 401
+
+
+@jwt.invalid_token_loader
+def token_invalido(motivo):
+    return jsonify({"ok": False, "mensaje": "El token no es válido."}), 401
+
+
+@jwt.expired_token_loader
+def token_vencido(jwt_header, jwt_payload):
+    return jsonify({
+        "ok": False,
+        "mensaje": "El token venció. Inicia sesión otra vez en /api/login.",
+    }), 401
+
 app.secret_key = os.getenv("SECRET_KEY", "clave-de-desarrollo")
 
 CORREO_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -209,7 +228,6 @@ def eliminar_carrera(id):
 def listar_estudiantes():
     # Lista, búsqueda, filtro y paginación los carga el JS desde /api/estudiantes
     return render_template("estudiantes/lista.html")
-
 
 @app.route("/estudiantes/nuevo", methods=["GET", "POST"])
 def crear_estudiante():
@@ -440,6 +458,7 @@ def detalle_estudiante(id):
 
 # ----------------------------------------------------------------- CREAR
 @api.route("/estudiantes", methods=["POST"])
+@roles_requeridos("editor", "admin")
 def crear_estudiante():
     datos, errores, codigo = validar_estudiante_json(request.get_json(silent=True))
     if errores:
@@ -461,6 +480,7 @@ def crear_estudiante():
 
 # ---------------------------------------------------------------- EDITAR
 @api.route("/estudiantes/<int:id>", methods=["PUT"])
+@roles_requeridos("editor", "admin")
 def editar_estudiante(id):
     if db.obtener_estudiante(id) is None:
         return respuesta_error("El estudiante no existe.", 404)
@@ -486,6 +506,7 @@ def editar_estudiante(id):
 
 # -------------------------------------------------------------- ELIMINAR
 @api.route("/estudiantes/<int:id>", methods=["DELETE"])
+@roles_requeridos("admin")
 def eliminar_estudiante(id):
     if db.obtener_estudiante(id) is None:
         return respuesta_error("El estudiante no existe.", 404)
